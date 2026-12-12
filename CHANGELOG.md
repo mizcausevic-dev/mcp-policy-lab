@@ -2,6 +2,18 @@
 
 All notable changes to this project are documented here.
 
+## [Unreleased] - 2026-12-12
+
+### Documented
+- Added `docs/USE-CASE.md`, a scenario walkthrough of a platform team deciding which MCP servers and tools its agents may call, mapped step by step to the existing `GET` endpoints and fields.
+- Added `docs/THREAT-MODEL.md`, a STRIDE threat model with trust boundaries, a `path:line` citation for every current control, and an explicit "not mitigated" where the code has none.
+- Added `SECURITY.md` with supported versions, the private reporting path, and the current security baseline.
+- Opened the README with the use case and links to the three documents.
+
+### Why this mattered
+- The threat model records two behaviors an adopter needs before relying on the review queue: a server with otherwise clean controls can carry a critical destructive tool with no approval hold and still land in `stable`, which drops it from `/api/evaluations`; and the risk score caps at 100, so partial fixes on a `contain` server do not move it.
+- No code changed in this entry.
+
 ## [1.0.0] - 2026-05-14
 
 ### Released
