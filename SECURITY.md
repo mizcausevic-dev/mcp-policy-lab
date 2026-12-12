@@ -39,7 +39,7 @@ Reports that are especially useful for this project:
 What this repository has today, against which the claims above can be checked:
 
 - CI (`.github/workflows/ci.yml`) runs the unit tests, the route smoke check, and the README asset render on every push to `main` and every pull request
-- Dependabot (`.github/dependabot.yml`) is configured for weekly update pull requests for `pip` and GitHub Actions dependencies; Dependabot alerts cover the direct dependencies in `requirements.txt`
+- Dependabot (`.github/dependabot.yml`) is configured (updates currently paused) for weekly update pull requests for `pip` and GitHub Actions dependencies; Dependabot alerts cover the direct dependencies in `requirements.txt`
 - GitHub secret scanning and push protection are enabled
 - CodeQL (`.github/workflows/codeql.yml`) analyzes the Python code on push and pull request to `main` and weekly
 - direct dependencies are pinned to exact versions in `requirements.txt`
