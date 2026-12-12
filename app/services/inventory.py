@@ -35,7 +35,7 @@ class InventoryValidationError(ValueError):
 class ToolRecord(BaseModel):
     model_config = ConfigDict(extra="allow")
 
-    toolId: StrictStr
+    toolId: Annotated[StrictStr, Field(min_length=1, pattern=r"^\S(?:.*\S)?$")]
     name: StrictStr
     riskClass: RiskClass
     destructive: StrictBool
@@ -47,7 +47,7 @@ class ToolRecord(BaseModel):
 class ServerRecord(BaseModel):
     model_config = ConfigDict(extra="allow")
 
-    serverId: StrictStr
+    serverId: Annotated[StrictStr, Field(min_length=1, pattern=r"^\S(?:.*\S)?$")]
     name: StrictStr
     owner: StrictStr
     environment: StrictStr

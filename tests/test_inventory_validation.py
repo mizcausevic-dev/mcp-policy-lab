@@ -127,6 +127,17 @@ class InventoryValidationTests(unittest.TestCase):
         del payload["servers"][0]["tools"][0]["requiresApproval"]
         self.assert_rejected(payload, "toolId 'wipe-cache'", "field 'requiresApproval'", "Field required")
 
+    def test_empty_or_padded_ids_are_rejected(self) -> None:
+        for field, path in (("serverId", ("servers", 0)), ("toolId", ("servers", 0, "tools", 0))):
+            for bad in ("", "   ", "srv-a ", " srv-a"):
+                payload = valid_payload()
+                record = payload[path[0]][path[1]] if len(path) == 2 else payload["servers"][0]["tools"][0]
+                record[field] = bad
+                with self.subTest(field=field, value=bad):
+                    with self.assertRaises(InventoryValidationError) as caught:
+                        validate_inventory(payload)
+                    self.assertIn(f"field '{field}'", str(caught.exception))
+
     def test_duplicate_server_id_is_rejected(self) -> None:
         payload = valid_payload()
         payload["servers"].append(json.loads(json.dumps(payload["servers"][0])))
