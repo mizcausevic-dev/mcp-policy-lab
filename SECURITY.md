@@ -43,6 +43,8 @@ What this repository has today, against which the claims above can be checked:
 - GitHub secret scanning and push protection are enabled
 - CodeQL (`.github/workflows/codeql.yml`) analyzes the Python code on push and pull request to `main` and weekly
 - direct dependencies are pinned to exact versions in `requirements.txt`
+- GitHub Actions in both workflows are pinned to full commit SHAs, and `ci.yml` sets `permissions: contents: read`
+- the inventory file is validated at startup (`app/services/inventory.py`): booleans, numbers, risk class, auth model, network zone and `serverId` uniqueness are checked, and the service refuses to start on a bad record
 - the only data file is fictional sample inventory; no credentials or live environment values are committed
 
 Known gaps, with recommended controls, are listed in [docs/THREAT-MODEL.md](./docs/THREAT-MODEL.md).

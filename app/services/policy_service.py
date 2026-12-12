@@ -1,9 +1,10 @@
 from __future__ import annotations
 
-import json
 from dataclasses import dataclass
 from pathlib import Path
 from statistics import mean
+
+from app.services.inventory import load_inventory
 
 
 DATA_PATH = Path(__file__).resolve().parents[1] / "data" / "sample_policy_data.json"
@@ -160,6 +161,23 @@ class PolicyService:
             next_action = "Keep the current controls and re-run the policy check after the next schema change."
 
         top_concern = self._top_concern(server, schema_coverage, evidence_coverage)
+
+        # Lane floor: the score alone can leave a destructive tool with no approval hold in
+        # `stable` (a clean server with one critical, destructive, unapproved tool scores 45),
+        # and `stable` servers are left out of the review queue. Any such tool forces at least
+        # `review`, whatever the score, and the reason replaces the generic concern and action.
+        unheld = self._unheld_destructive_tools(server)
+        if verdict == "stable" and unheld:
+            verdict = "review"
+            tool_list = ", ".join(unheld)
+            top_concern = (
+                f"Destructive tool without an approval hold: {tool_list}. "
+                "Held in review regardless of score."
+            )
+            next_action = (
+                f"Set requiresApproval on {tool_list}, or confirm the tool is not destructive, "
+                "before the server can return to the stable lane."
+            )
         return {
             "serverId": server["serverId"],
             "riskScore": risk_score,
@@ -169,6 +187,15 @@ class PolicyService:
             "topConcern": top_concern,
             "nextAction": next_action,
         }
+
+    @staticmethod
+    def _unheld_destructive_tools(server: dict) -> list[str]:
+        # `is not True` rather than `not`: only a real boolean true counts as a hold.
+        return [
+            tool["toolId"]
+            for tool in server["tools"]
+            if tool["destructive"] is True and tool["requiresApproval"] is not True
+        ]
 
     def _top_concern(self, server: dict, schema_coverage: float, evidence_coverage: float) -> str:
         if server["authModel"] == "api-key":
@@ -209,7 +236,7 @@ class PolicyService:
         return rows
 
 
-def build_service() -> PolicyService:
-    with DATA_PATH.open("r", encoding="utf-8") as handle:
-        payload = json.load(handle)
-    return PolicyService(servers=payload["servers"])
+def build_service(path: Path = DATA_PATH) -> PolicyService:
+    # Validates at load and raises InventoryValidationError, so a malformed file stops
+    # the service at startup (render.py and main.py both call this at import).
+    return PolicyService(servers=load_inventory(path))
