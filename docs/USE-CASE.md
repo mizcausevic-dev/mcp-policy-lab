@@ -74,10 +74,10 @@ Against the sample file this returns `criticalServers: 1`, `watchServers: 0`, an
 
 `GET /api/servers` returns every server sorted by `riskScore`, highest first, with `verdict` and `nextAction`. A team can map lanes to allow-list decisions like this:
 
-| `verdict` | Lane threshold (`policy_service.py:152-160`) | Allow-list decision |
+| `verdict` | Lane threshold (`policy_service.py:153-161`, lane floor at `:165-180`) | Allow-list decision |
 | --- | --- | --- |
-| `stable` | score under 55 | Agents may call it. Re-run after the next schema change. |
-| `review` | 55 to 79 | Allowed only after a named reviewer clears `policyGap`. |
+| `stable` | score under 55, and no destructive tool without an approval hold | Agents may call it. Re-run after the next schema change. |
+| `review` | 55 to 79, or under 55 with any destructive tool that has no approval hold | Allowed only after a named reviewer clears `policyGap`. |
 | `contain` | 80 and above | Destructive tools are frozen behind human approval before any wider rollout. |
 
 The mapping is the team's policy. The lab only produces the lanes.
@@ -86,7 +86,7 @@ The mapping is the team's policy. The lab only produces the lanes.
 
 `GET /api/tools` (HTML view: `/tool-matrix`) lists every tool across every server with `riskClass`, `destructive`, `requiresApproval`, `schemaCoverage`, and `evidenceCoverage`, sorted by risk class.
 
-Filter this list for `destructive: true` and `requiresApproval: false`. Each row is a tool that can change state with no human hold. Do this on every run, because the review queue can hide them: a server whose other controls are clean stays in the `stable` lane even when it carries one critical, destructive, unapproved tool. That case scores 45 (18 base, 12 critical, 15 unapproved destructive), which is under the 55 `review` threshold, and `stable` servers are dropped from the queue (`policy_service.py:93-94`). The tool matrix is the only view that always shows it.
+Filter this list for `destructive: true` and `requiresApproval: false`. Each row is a tool that can change state with no human hold. A server whose other controls are clean can carry one critical, destructive, unapproved tool and score only 45 (18 base, 12 critical, 15 unapproved destructive), under the 55 `review` threshold. A lane floor (`policy_service.py:165-180`) puts that server in `review` anyway, so it stays in the queue with a `policyGap` that names the tool, while its `riskScore` stays 45. The floor trusts the declared flags, so a tool wrongly declared `destructive: false` still needs this check against the tool's real behavior.
 
 In the sample file, two tools match the filter, both on `srv-growth-ops`: `campaign-pause` (high) and `lead-delete` (critical).
 

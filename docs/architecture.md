@@ -15,7 +15,8 @@
 The repo is intentionally small and local-first:
 
 - `app/main.py` exposes HTML proof routes and JSON API routes.
-- `app/services/policy_service.py` loads sample MCP server and tool records, evaluates risk, and produces operator-friendly queue outputs.
+- `app/services/inventory.py` validates the inventory file at load (strict booleans and numbers, known risk class, auth model and network zone, unique `serverId`) and stops startup with an error naming the bad record and field.
+- `app/services/policy_service.py` loads sample MCP server and tool records through that validator, evaluates risk, and produces operator-friendly queue outputs.
 - `app/render.py` turns the same service state into a control-room style HTML surface.
 - `scripts/run_demo.py` and `scripts/smoke_check.py` provide one-shot validation paths.
 - `scripts/render_readme_assets.py` renders SVG proof assets for the README.

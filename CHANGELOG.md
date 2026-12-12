@@ -4,6 +4,22 @@ All notable changes to this project are documented here.
 
 ## [Unreleased] - 2026-12-12
 
+### Fixed
+- Review queue blind spot (threat model E1): a server with any tool where `destructive` is `true` and `requiresApproval` is not `true` now lands at least in the `review` lane, whatever its score. A clean server with one critical, destructive, unapproved tool still scores 45 but now appears in `/api/evaluations`, with `policyGap` and `nextAction` naming the tool. `watchServers` in `/api/dashboard/summary` counts it.
+- Fail-open booleans (threat model T1): the inventory is validated at startup by `app/services/inventory.py`, using pydantic (already installed by FastAPI; no new entry in `requirements.txt`). Boolean fields must be JSON booleans, numeric fields finite numbers, `riskClass`, `authModel` and `networkZone` exact known values (case-sensitive), every server must have at least one tool, `serverId` must be unique, and a key may not repeat inside one JSON object. A bad file stops startup with an `InventoryValidationError` that names each failing record and field. `requiresApproval: "false"` and `sessionLogging: "false"` are now rejected instead of being read as true.
+
+### CI
+- `ci.yml` sets `permissions: contents: read`.
+- Actions in `ci.yml` and `codeql.yml` are pinned to full commit SHAs with `# vX.Y.Z` comments, resolved to the commits the previous major tags pointed to on 2026-12-12.
+- CI no longer runs `pip install --upgrade pip`; it uses the `pip` bundled with the Python that `setup-python` installs.
+
+### Documented
+- `docs/THREAT-MODEL.md`: rows E1, T1 and T3 updated to what is now mitigated and what is not, with new `path:line` citations. TB1, TB4 and D1 updated where their text described the old loader or CI lines; line citations in T2 and I2 shifted by one.
+- `docs/USE-CASE.md`, `docs/architecture.md` and `SECURITY.md` updated for the lane floor, the validator and the CI pins.
+
+### Unchanged
+- The shipped sample inventory validates as is. All four sample servers keep their scores and lanes, so the README screenshots are unchanged.
+
 ### Documented
 - Added `docs/USE-CASE.md`, a scenario walkthrough of a platform team deciding which MCP servers and tools its agents may call, mapped step by step to the existing `GET` endpoints and fields.
 - Added `docs/THREAT-MODEL.md`, a STRIDE threat model with trust boundaries, a `path:line` citation for every current control, and an explicit "not mitigated" where the code has none.
