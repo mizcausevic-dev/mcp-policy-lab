@@ -1,5 +1,7 @@
 # MCP Policy Lab
 
+A platform team uses this service to decide which MCP servers and tools its internal agents may call: it scores each server from a declared inventory, flags every destructive tool that has no human approval hold, and gives the on-duty operator a ranked review queue. It is a decision layer, not a runtime gateway, so the hold itself is enforced in your MCP client or gateway. Start with the scenario walkthrough in [docs/USE-CASE.md](./docs/USE-CASE.md), the STRIDE threat model in [docs/THREAT-MODEL.md](./docs/THREAT-MODEL.md), and the reporting policy in [SECURITY.md](./SECURITY.md).
+
 Python and FastAPI control surface for **evaluating MCP server trust posture**, destructive-action controls, schema hygiene, and operator-facing review workflows.
 
 > **What this repo proves**
