@@ -12,6 +12,12 @@ All notable changes to this project are documented here.
 - `ci.yml` sets `permissions: contents: read`.
 - Actions in `ci.yml` and `codeql.yml` are pinned to full commit SHAs with `# vX.Y.Z` comments, resolved to the commits the previous major tags pointed to on 2026-12-12.
 - CI no longer runs `pip install --upgrade pip`; it uses the `pip` bundled with the Python that `setup-python` installs.
+- The pinned actions are upgraded to their current major releases, still pinned to full commit SHAs with `# vX.Y.Z` comments:
+  - `actions/checkout` in `ci.yml`: `v6.1.0` (`d23441a48e516b6c34aea4fa41551a30e30af803`) -> `v7.0.1` (`3d3c42e5aac5ba805825da76410c181273ba90b1`)
+  - `actions/checkout` in `codeql.yml`: `v4.4.0` (`11d5960a326750d5838078e36cf38b85af677262`) -> `v7.0.1` (`3d3c42e5aac5ba805825da76410c181273ba90b1`)
+  - `actions/setup-python`: `v6.3.0` (`ece7cb06caefa5fff74198d8649806c4678c61a1`) -> `v7.1.0` (`6d4fd22b20465ccc0f7354476588e8df7c9ca0e0`)
+  - `github/codeql-action/init`, `autobuild`, `analyze`: `v3.39.6` (`bd1677e6543e453c6fa94c1e3b3227af5a7d69d6`) -> `v4.39.6` (`819595899d1cfe1cc8699600736abce75d59edb3`)
+- `docs/THREAT-MODEL.md` row T3 now describes the pins as the current majors.
 
 ### Documented
 - `docs/THREAT-MODEL.md`: rows E1, T1 and T3 updated to what is now mitigated and what is not, with new `path:line` citations. TB1, TB4 and D1 updated where their text described the old loader or CI lines; line citations in T2 and I2 shifted by one.
