@@ -92,3 +92,11 @@ scripts/
 screenshots/
 tests/
 ```
+
+## Local access history
+
+The HTTP middleware records the UTC Unix timestamp, a random event ID, the shared operator or anonymous principal, an HTTP method category, the server endpoint name and the response status in `.data/access.sqlite3`. Authentication failures use the unmatched endpoint. The `/audit` page still explains the scoring method. The database has no web route.
+
+Keep the application directory private, writable and persistent. Restrict access to the service account. If a protected response cannot be recorded, the middleware returns 503. On each write it removes records older than 30 days and keeps at most 10,000 entries. Inspect the history locally with `sqlite3 -readonly .data/access.sqlite3 "SELECT timestamp_utc,actor,method,route,status FROM access_events ORDER BY id DESC LIMIT 20"`.
+
+A shared credential can identify only the operator account. This history cannot prove who used it or protect against an administrator modifying the database. Use named identities and a protected external sink before multi-user operation. The bundled launcher disables raw HTTP access logs. If using the Uvicorn CLI, pass `--no-access-log` and check any separate proxy logs.
