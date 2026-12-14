@@ -19,7 +19,7 @@ Read this before adopting it, because it shapes every step below.
 - It does not connect to MCP servers, list their tools, or read tool descriptions or input schemas. Every field is declared by whoever writes the inventory file.
 - It does not block, pause, or approve any tool call at runtime.
 - It has no write endpoint. Every route in `app/main.py` is a `GET`. Reviewer decisions are not stored here.
-- It has no authentication. See [THREAT-MODEL.md](./THREAT-MODEL.md) before exposing it beyond your own machine.
+- Every HTTP route requires a shared operator credential. Keep the lab on loopback and review the [threat model](./THREAT-MODEL.md) before considering shared use.
 
 ## Step 1. Write the inventory
 
@@ -46,15 +46,17 @@ Tool fields, one entry per tool in `tools`:
 | `schemaCoverage` | Percent of the tool's parameters documented well enough to review | under 70 adds 8 |
 | `evidenceCoverage` | Percent of calls that leave reviewable evidence | under 60 adds 8 |
 
-`owner`, `environment`, `name`, and `toolCount` are displayed but not scored. Set `destructive` from what the tool actually does in its implementation, not from the server's own description of it. The lab trusts this flag completely (see threat T2 in the threat model). Use JSON booleans (`true`, `false`) for `destructive`, `requiresApproval`, and `sessionLogging`: the string `"false"` is read as true (threat T1).
+`owner`, `environment`, `name`, and `toolCount` are displayed but not scored. Set `destructive` from what the tool actually does in its implementation, not from the server's own description of it. The lab trusts this flag completely (see threat T2 in the threat model). Use JSON booleans (`true`, `false`) for `destructive`, `requiresApproval`, and `sessionLogging`: the loader rejects strings such as `"false"`. Coverage and approval percentages must fall between 0 and 100. Day counts must be nonnegative. Check that tool IDs are unique per server and that `toolCount` matches the list.
 
 ## Step 2. Start the service
+
+Set `MCP_POLICY_LAB_TOKEN` in the process environment using a secret manager. Use a random ASCII alphanumeric value of at least 32 characters. See the [local setup guide](../README.md#local-run). Browser users sign in as `operator` with that token as the password. API clients can use Bearer authentication. An unset or invalid configuration returns HTTP 503. A missing or incorrect credential returns HTTP 401.
 
 ```powershell
 .\.venv\Scripts\python.exe -m app.main
 ```
 
-This binds to `127.0.0.1` on port 4926, or on `PORT` if set (`app/main.py:85-91`). The inventory is read at import time (`app/main.py:24`, `app/render.py:10`), so restart the service after every edit to the file.
+This binds to `127.0.0.1` on port 4926, or on `PORT` if set. The inventory is read at import time, so restart the service after every edit to the file.
 
 ## Step 3. Read the posture summary
 
@@ -103,7 +105,7 @@ In the sample file, two tools match the filter, both on `srv-growth-ops`: `campa
 
 The operator works the list top to bottom. For each item:
 
-1. Open `GET /api/servers/{server_id}`. It returns the full declared record plus `evaluation` (score, lane, coverage, `topConcern`) and `toolMatrix` for that server alone. An unknown id returns 404 with `"Server not found"`.
+1. Open `GET /api/servers/{server_id}`. It returns the documented server and tool fields, excluding custom inventory metadata, plus `evaluation` (score, lane, coverage, `topConcern`) and `toolMatrix` for that server alone. An unknown id returns 404 with `"Server not found"`.
 2. Agree the fix with the `owner` team and apply it to the real MCP server or gateway, for example adding an approval hold on a destructive tool or turning on session logging.
 3. Update the record in the inventory file to match what was actually changed, then restart the service.
 4. Re-read the item. The `policyGap` moves to the next concern once the current one is fixed.
@@ -115,7 +117,7 @@ Against the sample file the queue has one item: `srv-growth-ops`, `riskScore` 10
 
 ## Step 7. Gate a rollout in CI (proposed, not in this repo)
 
-The repo has no CI gate today. A team could add a short script that loads `build_service()` and fails the job when `policy_queue()` contains any `contain` item, or when `tool_matrix()` contains any row with `destructive` true and `requiresApproval` false. The second check matters because of the queue blind spot in step 5.
+This repository requires tests and CodeQL on the default branch. Its CI does not enforce rollout decisions for a live MCP fleet. A team could add a short script that loads `build_service()` and fails the job when `policy_queue()` contains any `contain` item, or when `tool_matrix()` contains any row with `destructive` true and `requiresApproval` false. The second check matters because of the queue blind spot in step 5.
 
 ## Adapting to another vertical
 
