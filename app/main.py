@@ -3,6 +3,10 @@ from __future__ import annotations
 import base64
 import os
 import secrets
+import sqlite3
+
+from starlette.concurrency import run_in_threadpool
+from app.services.access_audit import record_access
 
 from fastapi import FastAPI, HTTPException, Request
 from fastapi.responses import JSONResponse
@@ -34,6 +38,7 @@ app.add_middleware(TrustedHostMiddleware, allowed_hosts=["127.0.0.1", "localhost
 
 @app.middleware("http")
 async def protect_inventory(request: Request, call_next):
+    actor = "anonymous"
     token = os.environ.get("MCP_POLICY_LAB_TOKEN", "")
     values = request.headers.getlist("authorization")
     if len(token) < 32 or not token.isascii() or not token.isalnum():
@@ -44,10 +49,20 @@ async def protect_inventory(request: Request, call_next):
         supplied = values[0].encode() if len(values) == 1 else b""
         if (secrets.compare_digest(supplied, ("Bearer " + token).encode()) or
                 secrets.compare_digest(supplied, ("Basic " + basic).encode())):
-            response = await call_next(request)
+            actor = "operator"
+            try:
+                response = await call_next(request)
+            except Exception:
+                await run_in_threadpool(record_access, request, actor, 500)
+                raise
         else:
             response = JSONResponse({"detail": "Unauthorized"}, status_code=401,
                                     headers={"WWW-Authenticate": 'Basic realm="MCP Policy Lab"'})
+    try:
+        await run_in_threadpool(record_access, request, actor, response.status_code)
+    except (OSError, sqlite3.Error):
+        # Do not return a protected response when its access cannot be recorded.
+        response = JSONResponse({"detail": "Access audit unavailable"}, status_code=503)
     response.headers.update({
         "Cache-Control": "no-store",
         "Content-Security-Policy": "default-src 'none'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; frame-ancestors 'none'; base-uri 'none'",
@@ -119,4 +134,4 @@ if __name__ == "__main__":
     import uvicorn
 
     port = int(os.environ.get("PORT", "4926"))
-    uvicorn.run("app.main:app", host="127.0.0.1", port=port, reload=False)
+    uvicorn.run("app.main:app", host="127.0.0.1", port=port, reload=False, access_log=False)
