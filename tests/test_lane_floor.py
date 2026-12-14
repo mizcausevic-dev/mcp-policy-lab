@@ -4,6 +4,8 @@ import copy
 import unittest
 from unittest import mock
 
+from unittest.mock import patch
+
 from fastapi.testclient import TestClient
 
 import app.main as main_module
@@ -61,10 +63,11 @@ class LaneFloorTests(unittest.TestCase):
         self.assertIn("purge-tenant", queue[0]["nextAction"])
         self.assertEqual(service.summary()["watchServers"], 1)
 
+    @patch.dict("os.environ", {"MCP_POLICY_LAB_TOKEN": "x" * 40})
     def test_api_evaluations_lists_the_45_point_server(self) -> None:
         service = PolicyService(servers=validate_inventory({"servers": [clean_server()]}))
         with mock.patch.object(main_module, "SERVICE", service):
-            response = TestClient(main_module.app).get("/api/evaluations")
+            response = TestClient(main_module.app, base_url="http://localhost", headers={"Authorization": "Bearer " + "x" * 40}).get("/api/evaluations")
         self.assertEqual(response.status_code, 200)
         body = response.json()
         self.assertEqual(len(body), 1)

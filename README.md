@@ -37,10 +37,14 @@ Many MCP examples stop at connectivity. Real platform and security teams need a 
 
 ## Local run
 
+Set `MCP_POLICY_LAB_TOKEN` through your secret manager to a random ASCII alphanumeric value of at least 32 characters. With no valid token the service returns 503. Sign in as `operator` with the token as password in a browser, or send a Bearer authorization header. Keep the service loopback-only. Use TLS and individual identity controls before any shared deployment. The declared sample inventory has no live server connections. Review the declared approval and destructive flags against authoritative records.
+
+To refresh the hashed dependency lock, run `uv pip compile requirements.in --generate-hashes --universal --python-version 3.11 -o requirements.txt` and review the diff.
+
 ```powershell
 cd mcp-policy-lab
 py -3.11 -m venv .venv
-.\.venv\Scripts\pip.exe install -r requirements.txt
+.\.venv\Scripts\pip.exe install --require-hashes -r requirements.txt
 .\.venv\Scripts\python.exe -m app.main
 ```
 
@@ -50,7 +54,7 @@ Open:
 - [http://127.0.0.1:4926/policies](http://127.0.0.1:4926/policies)
 - [http://127.0.0.1:4926/tool-matrix](http://127.0.0.1:4926/tool-matrix)
 - [http://127.0.0.1:4926/audit](http://127.0.0.1:4926/audit)
-- [http://127.0.0.1:4926/docs](http://127.0.0.1:4926/docs)
+- [http://127.0.0.1:4926/api-summary](http://127.0.0.1:4926/api-summary)
 
 If the port is busy:
 
