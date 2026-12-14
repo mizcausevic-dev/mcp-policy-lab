@@ -1,6 +1,12 @@
 from __future__ import annotations
 
-from fastapi import FastAPI, HTTPException
+import base64
+import os
+import secrets
+
+from fastapi import FastAPI, HTTPException, Request
+from fastapi.responses import JSONResponse
+from starlette.middleware.trustedhost import TrustedHostMiddleware
 from fastapi.responses import HTMLResponse
 
 from app.render import (
@@ -15,6 +21,7 @@ from app.services.policy_service import build_service
 app = FastAPI(
     title="MCP Policy Lab",
     version="0.1.0",
+    docs_url=None, redoc_url=None, openapi_url=None,
     description=(
         "Policy evaluation and review lab for MCP servers and tools, focused on "
         "destructive-action controls, schema posture, and operator-facing trust decisions."
@@ -22,6 +29,32 @@ app = FastAPI(
 )
 
 SERVICE = build_service()
+app.add_middleware(TrustedHostMiddleware, allowed_hosts=["127.0.0.1", "localhost"])
+
+
+@app.middleware("http")
+async def protect_inventory(request: Request, call_next):
+    token = os.environ.get("MCP_POLICY_LAB_TOKEN", "")
+    values = request.headers.getlist("authorization")
+    if len(token) < 32 or not token.isascii() or not token.isalnum():
+        response = JSONResponse({"detail": "Authentication unavailable"}, status_code=503)
+    else:
+        # Basic keeps the browser dashboard usable without putting tokens in URLs.
+        basic = base64.b64encode(("operator:" + token).encode()).decode()
+        supplied = values[0].encode() if len(values) == 1 else b""
+        if (secrets.compare_digest(supplied, ("Bearer " + token).encode()) or
+                secrets.compare_digest(supplied, ("Basic " + basic).encode())):
+            response = await call_next(request)
+        else:
+            response = JSONResponse({"detail": "Unauthorized"}, status_code=401,
+                                    headers={"WWW-Authenticate": 'Basic realm="MCP Policy Lab"'})
+    response.headers.update({
+        "Cache-Control": "no-store",
+        "Content-Security-Policy": "default-src 'none'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; frame-ancestors 'none'; base-uri 'none'",
+        "X-Content-Type-Options": "nosniff",
+        "Referrer-Policy": "no-referrer",
+    })
+    return response
 
 
 @app.get("/", response_class=HTMLResponse)
@@ -83,8 +116,6 @@ def sample() -> dict:
 
 
 if __name__ == "__main__":
-    import os
-
     import uvicorn
 
     port = int(os.environ.get("PORT", "4926"))

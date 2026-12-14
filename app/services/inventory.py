@@ -19,8 +19,9 @@ from typing import Annotated, Any, Literal
 from pydantic import BaseModel, ConfigDict, Field, Strict, StrictBool, StrictStr, ValidationError
 
 # Strict number: rejects strings, booleans and null. Accepts int or float, rejects NaN and infinity.
-Number = Annotated[float, Strict(), Field(allow_inf_nan=False)]
-Count = Annotated[int, Strict()]
+Number = Annotated[float, Strict(), Field(allow_inf_nan=False, ge=0)]
+Percentage = Annotated[Number, Field(le=100)]
+Count = Annotated[int, Strict(), Field(ge=1)]
 
 # Closed sets. The scorer and the renderers key on these exact, case-sensitive values.
 RiskClass = Literal["critical", "high", "medium", "low"]
@@ -40,8 +41,8 @@ class ToolRecord(BaseModel):
     riskClass: RiskClass
     destructive: StrictBool
     requiresApproval: StrictBool
-    schemaCoverage: Number
-    evidenceCoverage: Number
+    schemaCoverage: Percentage
+    evidenceCoverage: Percentage
 
 
 class ServerRecord(BaseModel):
@@ -53,7 +54,7 @@ class ServerRecord(BaseModel):
     environment: StrictStr
     authModel: AuthModel
     networkZone: NetworkZone
-    humanApprovalRate: Number
+    humanApprovalRate: Percentage
     schemaReviewDays: Number
     sessionLogging: StrictBool
     evidenceRetentionDays: Number
@@ -134,6 +135,10 @@ def validate_inventory(payload: Any) -> list[dict]:
                 f"- servers[{position}] (serverId {server.serverId!r}) > field 'serverId': "
                 f"duplicates servers[{first_index[server.serverId]}]; serverId must be unique"
             )
+        if server.toolCount != len(server.tools):
+            raise InventoryValidationError(f"servers[{position}] toolCount must match tools")
+        if len({tool.toolId for tool in server.tools}) != len(server.tools):
+            raise InventoryValidationError(f"servers[{position}] duplicate toolId")
         first_index[server.serverId] = position
 
     # Strict mode never coerces, so the validated values equal the input. Return the

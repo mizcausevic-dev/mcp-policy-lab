@@ -2,6 +2,8 @@ from __future__ import annotations
 
 import unittest
 
+from unittest.mock import patch
+
 from fastapi.testclient import TestClient
 
 from app.main import app
@@ -20,8 +22,9 @@ class MCPPolicyLabTests(unittest.TestCase):
         self.assertGreaterEqual(queue[0]["riskScore"], queue[-1]["riskScore"])
         self.assertIn(queue[0]["verdict"], {"review", "contain"})
 
+    @patch.dict("os.environ", {"MCP_POLICY_LAB_TOKEN": "x" * 40})
     def test_server_lookup_api(self) -> None:
-        client = TestClient(app)
+        client = TestClient(app, base_url="http://localhost", headers={"Authorization": "Bearer " + "x" * 40})
         response = client.get("/api/servers/srv-growth-ops")
         self.assertEqual(response.status_code, 200)
         self.assertEqual(response.json()["name"], "Growth Ops MCP")

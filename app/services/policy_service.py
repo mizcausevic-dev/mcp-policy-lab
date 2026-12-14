@@ -62,7 +62,15 @@ class PolicyService:
             return None
         evaluation = self._evaluate_server(server)
         return {
-            **server,
+            **{key: server[key] for key in (
+                "serverId", "name", "owner", "environment", "authModel", "networkZone",
+                "humanApprovalRate", "schemaReviewDays", "sessionLogging",
+                "evidenceRetentionDays", "toolCount",
+            )},
+            "tools": [{key: tool[key] for key in (
+                "toolId", "name", "riskClass", "destructive", "requiresApproval",
+                "schemaCoverage", "evidenceCoverage",
+            )} for tool in server["tools"]],
             "evaluation": evaluation,
             "toolMatrix": self._tool_matrix_for_server(server),
         }

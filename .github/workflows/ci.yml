@@ -22,7 +22,7 @@ jobs:
       - name: Install dependencies
         # Uses the pip bundled with setup-python's Python 3.11. Upgrading it unpinned
         # added an unreviewed package to every run without being needed.
-        run: python -m pip install -r requirements.txt
+        run: python -m pip install --require-hashes -r requirements.txt
       - name: Run tests
         run: python -m unittest discover -s tests
       - name: Smoke check

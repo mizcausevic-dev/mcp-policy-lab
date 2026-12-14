@@ -7,13 +7,16 @@ ROOT = Path(__file__).resolve().parents[1]
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
+from unittest.mock import patch
+
 from fastapi.testclient import TestClient
 
 from app.main import app
 
 
+@patch.dict("os.environ", {"MCP_POLICY_LAB_TOKEN": "x" * 40})
 def main() -> None:
-    client = TestClient(app)
+    client = TestClient(app, base_url="http://localhost", headers={"Authorization": "Bearer " + "x" * 40})
     routes = ["/", "/policies", "/tool-matrix", "/api-summary", "/api/dashboard/summary", "/api/sample"]
     for route in routes:
         response = client.get(route)

@@ -1,6 +1,6 @@
 # Security Policy
 
-`mcp-policy-lab` is a local decision aid. It reads one JSON inventory file (`app/data/sample_policy_data.json`), scores MCP servers and tools, and serves the results over HTTP. It does not connect to MCP servers, does not enforce approval holds at runtime, and has no authentication on any route. When started with `python -m app.main` it binds to `127.0.0.1` only. Exposing it on any other interface without an authenticating proxy in front of it is a deployment choice, covered in [docs/THREAT-MODEL.md](./docs/THREAT-MODEL.md), not a vulnerability in itself.
+`mcp-policy-lab` is a local decision aid. It reads one JSON inventory file (`app/data/sample_policy_data.json`), scores MCP servers and tools, and serves the results over HTTP. It does not connect to MCP servers, does not enforce approval holds at runtime, and requires a shared operator token on every HTTP route. When started with `python -m app.main` it binds to `127.0.0.1` only. Exposing it on any other interface without an authenticating proxy in front of it is a deployment choice, covered in [docs/THREAT-MODEL.md](./docs/THREAT-MODEL.md), not a vulnerability in itself.
 
 ## Supported Versions
 

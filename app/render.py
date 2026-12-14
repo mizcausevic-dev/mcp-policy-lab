@@ -789,7 +789,7 @@ def _shell(title: str, subtitle: str, current: str, body: str) -> str:
               <span>Lead lane</span>
               <strong>{summary["criticalServers"]} containment</strong>
             </div>
-            <a class="action-pill" href="/docs">Open API docs</a>
+            <a class="action-pill" href="/api-summary">API summary</a>
           </div>
         </header>
         <div class="wrap">
