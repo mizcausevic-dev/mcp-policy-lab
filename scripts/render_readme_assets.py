@@ -8,7 +8,7 @@ ROOT = Path(__file__).resolve().parents[1]
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
-from app.services.policy_service import build_service
+from app.services.policy_service import build_service  # noqa: E402
 
 
 OUT_DIR = ROOT / "screenshots"
@@ -202,7 +202,7 @@ def tool_matrix_svg() -> str:
 
 
 def audit_svg() -> str:
-    body = f"""
+    body = """
   <rect x='332' y='392' width='1240' height='496' rx='24' fill='rgba(10,18,33,0.88)' stroke='rgba(120,163,214,0.16)'/>
   <text x='356' y='426' fill='#6ec5ff' font-size='10' font-family='Segoe UI' letter-spacing='3'>AUDIT METHODOLOGY</text>
   <text x='356' y='462' fill='#f6f8fe' font-size='24' font-family='Georgia' font-weight='700'>How posture gets assigned.</text>
