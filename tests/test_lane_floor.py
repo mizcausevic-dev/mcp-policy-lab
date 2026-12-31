@@ -97,9 +97,10 @@ class LaneFloorTests(unittest.TestCase):
         server["tools"].append(second)
         service = PolicyService(servers=validate_inventory({"servers": [server]}))
         evaluation = service._evaluate_server(service.servers[0])
-        # 18 + 12 + 15 + 0 + 15 = 60 already reaches review on score, so the floor does not rewrite the text.
+        # 18 + 12 + 15 + 0 + 15 = 60 already reaches review on score. The tools are still named.
         self.assertEqual(evaluation["riskScore"], 60)
         self.assertEqual(evaluation["verdict"], "review")
+        self.assertIn("purge-tenant, drop-index", evaluation["topConcern"])
 
         server["tools"][0]["riskClass"] = "low"
         service = PolicyService(servers=validate_inventory({"servers": [server]}))
@@ -119,6 +120,48 @@ class LaneFloorTests(unittest.TestCase):
         evaluation = service._evaluate_server(service.servers[0])
         self.assertGreaterEqual(evaluation["riskScore"], 80)
         self.assertEqual(evaluation["verdict"], "contain")
+        self.assertIn("purge-tenant", evaluation["topConcern"])
+        self.assertIn("API-key", evaluation["topConcern"])
+
+    def test_many_unheld_critical_tools_are_named_and_never_called_stable(self) -> None:
+        base = clean_server()["tools"][0]
+        for count in (2, 3):
+            tools = [{**base, "toolId": f"wipe-{index}"} for index in range(count)]
+            server = clean_server(toolCount=count, tools=tools)
+            service = PolicyService(servers=validate_inventory({"servers": [server]}))
+            item = service.policy_queue()[0]
+            self.assertIn(item["verdict"], {"review", "contain"})
+            for tool in tools:
+                self.assertIn(tool["toolId"], item["policyGap"])
+            self.assertNotIn("stable", item["policyGap"])
+
+    def test_lead_recommendation_describes_the_inventory(self) -> None:
+        def lead(count: int, held: bool, zone: str) -> str:
+            tool = {**clean_server()["tools"][0], "requiresApproval": held}
+            tools = [{**tool, "toolId": f"tool-{index}"} for index in range(count)]
+            server = clean_server(toolCount=count, tools=tools, networkZone=zone)
+            return PolicyService(servers=validate_inventory({"servers": [server]})).summary()["leadRecommendation"]
+
+        internet, internal = "internet-reachable", "internal"
+        hold = "Hold internet-reachable destructive tools behind approval"
+        self.assertEqual(lead(3, False, internet), f"{hold} until the containment lane clears.")
+        self.assertEqual(lead(1, False, internet), f"{hold} before expanding server count.")
+        self.assertEqual(lead(3, False, internal), "Hold destructive tools behind approval until the containment lane clears.")
+        self.assertEqual(lead(1, False, internal), "Hold destructive tools behind approval before expanding server count.")
+        # Every destructive tool is already held, so the advice must not ask for holds.
+        self.assertEqual(lead(6, True, internet), "Clear the containment lane before expanding server count.")
+        self.assertEqual(lead(4, True, internal), "Clear the review lane before expanding server count.")
+        self.assertIn("stable enough", lead(1, True, internal))
+
+    def test_fallback_concern_matches_the_lane(self) -> None:
+        held = {**clean_server()["tools"][0], "requiresApproval": True}
+        for count, verdict in ((1, "stable"), (4, "review"), (6, "contain")):
+            tools = [{**held, "toolId": f"held-{index}"} for index in range(count)]
+            server = clean_server(toolCount=count, tools=tools)
+            service = PolicyService(servers=validate_inventory({"servers": [server]}))
+            evaluation = service._evaluate_server(service.servers[0])
+            self.assertEqual(evaluation["verdict"], verdict)
+            self.assertEqual("stable" in evaluation["topConcern"], verdict == "stable")
 
 
 if __name__ == "__main__":
