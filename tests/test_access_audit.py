@@ -51,6 +51,16 @@ class AccessAuditTests(unittest.TestCase):
         self.client.get("/")
         self.assertEqual(len(self.rows()), 1)
 
+    def test_anonymous_flood_keeps_operator_rows(self):
+        with patch.object(access_audit, "MAX_EVENTS", 2):
+            self.client.get("/", headers=self.headers)
+            for _ in range(5):
+                self.client.get("/")
+            self.assertEqual([r[3] for r in self.rows()], ["operator", "anonymous", "anonymous"])
+            for _ in range(3):
+                self.client.get("/", headers=self.headers)
+        self.assertEqual([r[3] for r in self.rows()], ["anonymous", "anonymous", "operator", "operator"])
+
     def test_audit_failure_withholds_content(self):
         with patch("app.main.record_access", side_effect=sqlite3.OperationalError("PRIVATE_DETAILS")):
             response = self.client.get("/", headers=self.headers)

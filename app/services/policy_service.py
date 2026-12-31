@@ -168,24 +168,31 @@ class PolicyService:
             verdict = "stable"
             next_action = "Keep the current controls and re-run the policy check after the next schema change."
 
-        top_concern = self._top_concern(server, schema_coverage, evidence_coverage)
+        control_gap = self._control_gap(server, schema_coverage, evidence_coverage)
 
         # Lane floor: the score alone can leave a destructive tool with no approval hold in
         # `stable` (a clean server with one critical, destructive, unapproved tool scores 45),
         # and `stable` servers are left out of the review queue. Any such tool forces at least
-        # `review`, whatever the score, and the reason replaces the generic concern and action.
+        # `review`, whatever the score. In every lane, the concern names such tools first.
         unheld = self._unheld_destructive_tools(server)
-        if verdict == "stable" and unheld:
-            verdict = "review"
+        if unheld:
             tool_list = ", ".join(unheld)
-            top_concern = (
-                f"Destructive tool without an approval hold: {tool_list}. "
-                "Held in review regardless of score."
-            )
-            next_action = (
-                f"Set requiresApproval on {tool_list}, or confirm the tool is not destructive, "
-                "before the server can return to the stable lane."
-            )
+            top_concern = f"Destructive tool without an approval hold: {tool_list}."
+            if verdict == "stable":
+                verdict = "review"
+                top_concern += " Held in review regardless of score."
+                next_action = (
+                    f"Set requiresApproval on {tool_list}, or confirm the tool is not destructive, "
+                    "before the server can return to the stable lane."
+                )
+            elif control_gap:
+                top_concern += f" {control_gap}"
+        elif control_gap:
+            top_concern = control_gap
+        elif verdict == "stable":
+            top_concern = "No priority control gap found. The score keeps the server in the stable lane."
+        else:
+            top_concern = "No single control gap stands out. The combined risk score sets this lane."
         return {
             "serverId": server["serverId"],
             "riskScore": risk_score,
@@ -205,7 +212,7 @@ class PolicyService:
             if tool["destructive"] is True and tool["requiresApproval"] is not True
         ]
 
-    def _top_concern(self, server: dict, schema_coverage: float, evidence_coverage: float) -> str:
+    def _control_gap(self, server: dict, schema_coverage: float, evidence_coverage: float) -> str | None:
         if server["authModel"] == "api-key":
             return "Legacy API-key auth is still carrying high-trust actions."
         if not server["sessionLogging"]:
@@ -216,7 +223,7 @@ class PolicyService:
             return "Evidence retention is too thin for post-incident review."
         if server["humanApprovalRate"] < 60:
             return "Destructive actions are bypassing human approval too often."
-        return "Review pressure is rising, but the server remains within the stable policy lane."
+        return None
 
     def _lead_recommendation(self, evaluations: list[dict]) -> str:
         critical = [item for item in evaluations if item["verdict"] == "contain"]

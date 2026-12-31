@@ -10,7 +10,7 @@ import uuid
 from fastapi import Request
 
 DIRECTORY = Path(__file__).resolve().parents[2] / ".data"
-MAX_EVENTS = 10000
+MAX_EVENTS = 10000  # Per actor, so anonymous requests cannot push out operator rows.
 MAX_AGE = 30 * 86400
 
 
@@ -44,5 +44,6 @@ def record_access(request: Request, actor: str, status: int) -> None:
         db.execute("""INSERT INTO access_events
             (event_id, timestamp_utc, actor, method, route, status) VALUES (?, ?, ?, ?, ?, ?)""",
             (uuid.uuid4().hex, now, actor, method, route, status))
-        db.execute("""DELETE FROM access_events WHERE id <=
-            (SELECT id FROM access_events ORDER BY id DESC LIMIT 1 OFFSET ?)""", (MAX_EVENTS,))
+        db.execute("""DELETE FROM access_events WHERE actor = ? AND id <=
+            (SELECT id FROM access_events WHERE actor = ? ORDER BY id DESC LIMIT 1 OFFSET ?)""",
+            (actor, actor, MAX_EVENTS))
