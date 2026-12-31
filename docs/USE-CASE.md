@@ -23,17 +23,17 @@ Read this before adopting it, because it shapes every step below.
 
 ## Step 1. Write the inventory
 
-The only input is `app/data/sample_policy_data.json`, loaded at startup (`app/services/policy_service.py:10`, `:258-261`). Replace the sample records with one record per MCP server your agents can reach.
+The only input is `app/data/sample_policy_data.json`, loaded at startup (`app/services/policy_service.py:10`, `:268-271`). Replace the sample records with one record per MCP server your agents can reach.
 
 Server fields the scorer reads:
 
-| Field | Meaning | How it moves the score (`policy_service.py:129-155`) |
+| Field | Meaning | How it moves the score (`policy_service.py:130-156`) |
 | --- | --- | --- |
 | `authModel` | How callers authenticate to the server | `api-key` adds 18 |
 | `networkZone` | Where the server is reachable from | `internet-reachable` adds 16 |
 | `sessionLogging` | Whether tool sessions are logged | `false` adds 17 |
 | `schemaReviewDays` | Days since the tool schemas were last reviewed | over 45 adds 12 |
-| `humanApprovalRate` | Share of destructive calls that went through approval, 0 to 100 | under 60 adds 10 |
+| `humanApprovalRate` | Share of destructive calls that went through approval, 0 to 100 | under 60 adds 10 and keeps the server out of `stable`. Use 100 if the server has no destructive tools |
 | `evidenceRetentionDays` | How long session evidence is kept | under 90 adds 8 |
 
 Tool fields, one entry per tool in `tools`:
@@ -76,10 +76,10 @@ Against the sample file this returns `criticalServers: 1`, `watchServers: 0`, an
 
 `GET /api/servers` returns every server sorted by `riskScore`, highest first, with `verdict` and `nextAction`. A team can map lanes to allow-list decisions like this:
 
-| `verdict` | Lane threshold (`policy_service.py:161-169`, lane floor at `:173-187`) | Allow-list decision |
+| `verdict` | Lane threshold (`policy_service.py:162-170`, lane floors at `:174-199`) | Allow-list decision |
 | --- | --- | --- |
-| `stable` | score under 55, and no destructive tool without an approval hold | Agents may call it. Re-run after the next schema change. |
-| `review` | 55 to 79, or under 55 with any destructive tool that has no approval hold | Allowed only after a named reviewer clears `policyGap`. |
+| `stable` | score under 55, no destructive tool without an approval hold, and `humanApprovalRate` 60 or more | Agents may call it. Re-run after the next schema change. |
+| `review` | 55 to 79, or under 55 with any destructive tool that has no approval hold or a `humanApprovalRate` under 60 | Allowed only after a named reviewer clears `policyGap`. |
 | `contain` | 80 and above | Destructive tools are frozen behind human approval before any wider rollout. |
 
 The mapping is the team's policy. The lab only produces the lanes.
@@ -88,7 +88,7 @@ The mapping is the team's policy. The lab only produces the lanes.
 
 `GET /api/tools` (HTML view: `/tool-matrix`) lists every tool across every server with `riskClass`, `destructive`, `requiresApproval`, `schemaCoverage`, and `evidenceCoverage`, sorted by risk class.
 
-Filter this list for `destructive: true` and `requiresApproval: false`. Each row is a tool that can change state with no human hold. A server whose other controls are clean can carry one critical, destructive, unapproved tool and score only 45 (18 base, 12 critical, 15 unapproved destructive), under the 55 `review` threshold. A lane floor (`policy_service.py:173-187`) puts that server in `review` anyway, so it stays in the queue with a `policyGap` that names the tool, while its `riskScore` stays 45. The floor trusts the declared flags, so a tool wrongly declared `destructive: false` still needs this check against the tool's real behavior.
+Filter this list for `destructive: true` and `requiresApproval: false`. Each row is a tool that can change state with no human hold. A server whose other controls are clean can carry one critical, destructive, unapproved tool and score only 45 (18 base, 12 critical, 15 unapproved destructive), under the 55 `review` threshold. A lane floor (`policy_service.py:174-188`) puts that server in `review` anyway, so it stays in the queue with a `policyGap` that names the tool, while its `riskScore` stays 45. The floor trusts the declared flags, so a tool wrongly declared `destructive: false` still needs this check against the tool's real behavior.
 
 In the sample file, two tools match the filter, both on `srv-growth-ops`: `campaign-pause` (high) and `lead-delete` (critical).
 
@@ -100,7 +100,7 @@ In the sample file, two tools match the filter, both on `srv-growth-ops`: `campa
 | --- | --- |
 | `serverId`, `name`, `owner` | What to review and which team to contact |
 | `riskScore`, `verdict` | Priority and lane |
-| `policyGap` | Destructive tools without an approval hold, named first in either lane. For a server that reaches the lane on score, the first control gap follows, in a fixed order: API-key auth, missing session logging, schema coverage under 75, evidence coverage under 70, approval rate under 60 (`policy_service.py:178-195`, `:215-226`) |
+| `policyGap` | Destructive tools without an approval hold, named first in either lane. For a server that reaches the lane on score, the first control gap follows, in a fixed order: API-key auth, missing session logging, schema coverage under 75, evidence coverage under 70, approval rate under 60 (`policy_service.py:179-205`, `:225-236`). A server held in `review` only for its approval rate names that first |
 | `nextAction` | The lane's standard instruction |
 
 The operator works the list top to bottom. For each item:
@@ -113,7 +113,7 @@ The operator works the list top to bottom. For each item:
 
 Against the sample file the queue has one item: `srv-growth-ops`, `riskScore` 100, `contain`, `policyGap` "Destructive tool without an approval hold: campaign-pause, lead-delete. Legacy API-key auth is still carrying high-trust actions."
 
-**Score saturation.** The score is capped at 100 (`policy_service.py:157`). On the sample `srv-growth-ops`, setting `requiresApproval: true` on both destructive tools, turning on session logging, moving to `workload-jwt`, and moving to the `internal` zone still leaves `riskScore` at 100. Only `policyGap` changes, from the unheld tools and the auth concern to "Tool schemas are under-documented for safe review and approval." When a server starts far above the cap, track progress with `policyGap` and the tool matrix rather than the score.
+**Score saturation.** The score is capped at 100 (`policy_service.py:158`). On the sample `srv-growth-ops`, setting `requiresApproval: true` on both destructive tools, turning on session logging, moving to `workload-jwt`, and moving to the `internal` zone still leaves `riskScore` at 100. Only `policyGap` changes, from the unheld tools and the auth concern to "Tool schemas are under-documented for safe review and approval." When a server starts far above the cap, track progress with `policyGap` and the tool matrix rather than the score.
 
 ## Step 7. Gate a rollout in CI (proposed, not in this repo)
 

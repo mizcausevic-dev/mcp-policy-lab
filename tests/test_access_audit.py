@@ -1,3 +1,5 @@
+from collections import Counter
+from concurrent.futures import ThreadPoolExecutor
 from contextlib import closing
 from pathlib import Path
 import os
@@ -60,6 +62,20 @@ class AccessAuditTests(unittest.TestCase):
             for _ in range(3):
                 self.client.get("/", headers=self.headers)
         self.assertEqual([r[3] for r in self.rows()], ["anonymous", "anonymous", "operator", "operator"])
+
+    def test_concurrent_requests_are_all_answered_and_recorded(self):
+        # Overlapping writers used to time out on the database lock and turn into 503s.
+        for headers, expected in ((self.headers, 200), ({}, 401)):
+            with ThreadPoolExecutor(40) as pool:
+                codes = list(pool.map(
+                    lambda _: self.client.get("/api/servers", headers=headers).status_code, range(300)))
+            self.assertEqual(Counter(codes), {expected: 300})
+        self.assertEqual(Counter(r[-1] for r in self.rows()), {200: 300, 401: 300})
+
+    def test_busy_writer_withholds_content(self):
+        with patch.object(access_audit, "WRITE_WAIT", 0.01), access_audit._WRITE_LOCK:
+            self.assertEqual(self.client.get("/", headers=self.headers).status_code, 503)
+        self.assertEqual(self.client.get("/", headers=self.headers).status_code, 200)
 
     def test_audit_failure_withholds_content(self):
         with patch("app.main.record_access", side_effect=sqlite3.OperationalError("PRIVATE_DETAILS")):

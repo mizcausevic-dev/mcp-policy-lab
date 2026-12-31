@@ -4,6 +4,8 @@ All notable changes to this project are documented here.
 
 ## Unreleased
 
+- Concurrent requests no longer get 503 because the access history was busy. Writes from one process now take turns; before, 300 requests over 40 threads returned 503 for 13 to 20 of them.
+- A server with `humanApprovalRate` under 60 lands at least in `review`. Before, it could be `stable` while its concern said destructive actions were bypassing approval.
 - `policyGap` and `topConcern` name every destructive tool without an approval hold in every lane. Before, a server scoring 55 or more could carry several and be described as "within the stable policy lane". The fallback text now matches the lane.
 - The access history keeps 10,000 rows per actor, so anonymous requests can no longer push out operator rows.
 - `docs/USE-CASE.md` line citations corrected.
