@@ -2,6 +2,11 @@
 
 All notable changes to this project are documented here.
 
+## Unreleased
+
+- The Overview trust panel is computed from the inventory; it showed a hard-coded tool gating value and coverage figures under recency and retention labels.
+- The UI carries a sample data banner, and invented region, status, feed, protocol and file labels are gone.
+
 ## [Unreleased] - 2026-12-12
 
 ### Fixed

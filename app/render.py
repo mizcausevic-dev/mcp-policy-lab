@@ -35,13 +35,35 @@ def _format_metric_label(label: str) -> str:
     return label.replace("_", " ").replace("-", " ").title()
 
 
-def _score_bars(server: dict) -> str:
-    metrics = [
+def _tool_gating(tools: list[dict]) -> float:
+    return round(mean(100 if tool["requiresApproval"] is True else 35 for tool in tools), 1)
+
+
+def _trust_metrics(server: dict) -> list[tuple[str, float]]:
+    return [
         ("Approval hygiene", max(0, min(100, server["humanApprovalRate"]))),
         ("Schema recency", max(0, 100 - min(server["schemaReviewDays"], 100))),
         ("Evidence retention", max(0, min(100, round(server["evidenceRetentionDays"] / 3.65)))),
-        ("Tool gating", round(mean(100 if tool["requiresApproval"] else 35 for tool in server["tools"]), 1)),
+        ("Tool gating", _tool_gating(server["tools"])),
     ]
+
+
+def aggregate_trust_metrics(servers: list[dict]) -> list[tuple[str, float]]:
+    """Fleet view: server metrics averaged per server, tool gating across every tool."""
+    per_server = [_trust_metrics(server) for server in servers]
+    averaged = [
+        (column[0][0], round(mean(value for _, value in column), 1))
+        for column in list(zip(*per_server))[:3]
+    ]
+    gating = _tool_gating([tool for server in servers for tool in server["tools"]])
+    return [*averaged, ("Tool gating", gating)]
+
+
+def _score_bars(server: dict) -> str:
+    return _render_bars(_trust_metrics(server))
+
+
+def _render_bars(metrics: list[tuple[str, float]]) -> str:
     rows = []
     for label, value in metrics:
         tone = "good" if value >= 80 else "watch" if value >= 60 else "hot"
@@ -212,33 +234,20 @@ def _shell(title: str, subtitle: str, current: str, body: str) -> str:
         height: 72px;
         display: flex;
         align-items: center;
-        justify-content: space-between;
+        justify-content: flex-end;
         gap: 24px;
         padding: 0 34px;
         background: rgba(0, 0, 0, 0.34);
         border-bottom: 1px solid rgba(255, 255, 255, 0.06);
         backdrop-filter: blur(16px);
       }}
-      .status-chip {{
-        display: inline-flex;
-        align-items: center;
-        gap: 10px;
-        padding: 9px 14px;
-        border-radius: 999px;
-        border: 1px solid rgba(110, 197, 255, 0.14);
-        background: rgba(110, 197, 255, 0.05);
+      .sample-banner {{
+        padding: 10px 34px;
+        border-bottom: 1px solid rgba(110, 197, 255, 0.14);
+        background: #0b1626;
         color: #a8d8ff;
-        font-size: 10px;
-        font-weight: 800;
-        letter-spacing: 0.18em;
-        text-transform: uppercase;
-      }}
-      .status-dot {{
-        width: 8px;
-        height: 8px;
-        border-radius: 50%;
-        background: var(--cyan);
-        box-shadow: 0 0 12px rgba(110, 197, 255, 0.85);
+        font-size: 13px;
+        font-weight: 700;
       }}
       .topbar-right {{
         display: flex;
@@ -764,22 +773,18 @@ def _shell(title: str, subtitle: str, current: str, body: str) -> str:
           <div class="brand-mark">PL</div>
           <div class="brand-copy">
             <strong>MCP Policy Lab</strong>
-            <span>Instance: POL-ALPHA</span>
+            <span>Policy demo</span>
           </div>
         </div>
         <nav>{nav}</nav>
         <dl class="side-meta">
-          <dt>Region</dt>
-          <dd>US-WEST-2</dd>
-          <dt>Postural status</dt>
-          <dd>Operational</dd>
           <dt>Review pressure</dt>
           <dd>{summary["criticalServers"]} contain / {summary["watchServers"]} review</dd>
         </dl>
       </aside>
       <main class="main">
+        <div class="sample-banner" role="note">Sample data. Every server, team and number on this page is fictional.</div>
         <header class="topbar">
-          <div class="status-chip"><span class="status-dot"></span>Safety feed active</div>
           <div class="topbar-right">
             <div class="meta-block">
               <span>Control zone</span>
@@ -811,9 +816,7 @@ def _shell(title: str, subtitle: str, current: str, body: str) -> str:
           </section>
           {body}
           <div class="footer-strip">
-            <span><strong>Protocol:</strong> MCP-P-2024</span>
-            <span><strong>Retention:</strong> Audit-ready evidence lanes</span>
-            <span><strong>Surface:</strong> Operator-first / CI-native / CISO-legible</span>
+            <span><strong>Surface:</strong> Operator-first / CISO-legible</span>
           </div>
         </div>
       </main>
@@ -848,20 +851,10 @@ def render_overview() -> str:
         ),
         1,
     )
-    approval_avg = round(mean(server["humanApprovalRate"] for server in SERVICE.servers), 1)
-    aggregate_metrics = {
-        "humanApprovalRate": approval_avg,
-        "schemaReviewDays": max(0, round(100 - summary["averageSchemaCoverage"])),
-        "evidenceRetentionDays": round(summary["averageEvidenceCoverage"] * 3.65),
-        "tools": [
-            {"requiresApproval": True},
-            {"requiresApproval": True},
-        ],
-    }
     metrics_panel = f"""
       <div class="panel">
         <h3>Average trust metrics</h3>
-        {_score_bars(aggregate_metrics)}
+        {_render_bars(aggregate_trust_metrics(SERVICE.servers))}
         <div class="panel-grid" style="margin-top: 18px;">
           <div class="metric-card">
             <div class="micro">Auth model average</div>
@@ -1161,7 +1154,7 @@ def render_audit_summary() -> str:
             <div class="panel">
               <div class="code-panel">
                 <div class="code-head">
-                  <span>eval_engine_strict.py</span>
+                  <span>/api/sample</span>
                   <div class="lights"><i></i><i></i><i></i></div>
                 </div>
                 <pre><code>{escape(payload)}</code></pre>
@@ -1171,12 +1164,12 @@ def render_audit_summary() -> str:
           <div class="server-grid two" style="margin-top: 18px;">
             <div class="metric-card">
               <div class="micro">Design philosophy</div>
-              <div class="title">Operator-first, CISO-legible, CI-native.</div>
-              <div class="desc">The output should be useful in a queue, a pull request gate, or an incident review. That is why verdicts, next actions, and evidence posture are all first-class.</div>
+              <div class="title">Operator-first, CISO-legible.</div>
+              <div class="desc">The output should be useful in a queue or an incident review. That is why verdicts, next actions, and evidence posture are all first-class.</div>
             </div>
             <div class="metric-card">
               <div class="micro">Current compliance note</div>
-              <div class="title">Contain lanes should stay hardware-gated.</div>
+              <div class="title">Contain lanes should stay held for approval.</div>
               <div class="desc">Any destructive lane in contain should require an explicit human approval boundary before the surface expands again.</div>
             </div>
           </div>
@@ -1197,7 +1190,7 @@ def render_api_summary() -> str:
       <section class="page-section">
         <div class="section-head">
           <strong>API summary</strong>
-          <h2>Structured outputs for CI and governance workflows.</h2>
+          <h2>Structured outputs for governance workflows.</h2>
           <p>The same posture model can feed approval workflows, incident reviews, or broader MCP governance platforms without losing human-readable context.</p>
         </div>
         <div class="section-body">
@@ -1211,7 +1204,7 @@ def render_api_summary() -> str:
                   <div class="desc">Verdict, policy gap, and next action are all present because operators need more than a number.</div>
                 </div>
                 <div class="metric-card">
-                  <div class="micro">CI gates</div>
+                  <div class="micro">Rollout gates (not in this repo)</div>
                   <div class="title">Block trust expansion when posture drops.</div>
                   <div class="desc">A control plane can reject new tools or environments if contain lanes are still unresolved.</div>
                 </div>
