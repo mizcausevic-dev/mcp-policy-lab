@@ -84,6 +84,24 @@ class LaneFloorTests(unittest.TestCase):
         self.assertEqual(evaluation["verdict"], "stable")
         self.assertEqual(service.policy_queue(), [])
 
+    def test_low_approval_rate_is_never_stable(self) -> None:
+        for auth, rate, verdict in (
+            ("workload-jwt", 0, "review"), ("workload-jwt", 59, "review"),
+            ("api-key", 0, "review"), ("workload-jwt", 60, "stable"),
+        ):
+            server = clean_server(authModel=auth, humanApprovalRate=rate)
+            server["tools"][0].update(requiresApproval=True, riskClass="low")
+            service = PolicyService(servers=validate_inventory({"servers": [server]}))
+            evaluation = service._evaluate_server(service.servers[0])
+            with self.subTest(auth=auth, rate=rate):
+                held = verdict != "stable"
+                self.assertLess(evaluation["riskScore"], 55)
+                self.assertEqual(evaluation["verdict"], "review" if held else "stable")
+                self.assertEqual("bypassing human approval" in evaluation["topConcern"], held)
+                self.assertEqual("approval rate" in evaluation["nextAction"], held)
+                self.assertEqual("API-key" in evaluation["topConcern"], auth == "api-key")
+                self.assertEqual(len(service.policy_queue()), held)
+
     def test_non_destructive_unapproved_tool_stays_stable(self) -> None:
         server = clean_server()
         server["tools"][0]["destructive"] = False

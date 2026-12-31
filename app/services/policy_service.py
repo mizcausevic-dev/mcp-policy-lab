@@ -8,6 +8,7 @@ from app.services.inventory import load_inventory
 
 
 DATA_PATH = Path(__file__).resolve().parents[1] / "data" / "sample_policy_data.json"
+LOW_APPROVAL_GAP = "Destructive actions are bypassing human approval too often."
 
 
 @dataclass
@@ -187,6 +188,15 @@ class PolicyService:
                 )
             elif control_gap:
                 top_concern += f" {control_gap}"
+        elif verdict == "stable" and server["humanApprovalRate"] < 60:
+            # Same floor for a low approval rate: a server cannot be `stable` while its
+            # destructive actions go around approval.
+            verdict = "review"
+            top_concern = LOW_APPROVAL_GAP
+            if control_gap != LOW_APPROVAL_GAP:
+                top_concern += f" {control_gap}"
+            top_concern += " Held in review regardless of score."
+            next_action = "Bring the human approval rate to 60 or more before the server can return to the stable lane."
         elif control_gap:
             top_concern = control_gap
         elif verdict == "stable":
@@ -222,7 +232,7 @@ class PolicyService:
         if evidence_coverage < 70:
             return "Evidence retention is too thin for post-incident review."
         if server["humanApprovalRate"] < 60:
-            return "Destructive actions are bypassing human approval too often."
+            return LOW_APPROVAL_GAP
         return None
 
     def _lead_recommendation(self, evaluations: list[dict]) -> str:
