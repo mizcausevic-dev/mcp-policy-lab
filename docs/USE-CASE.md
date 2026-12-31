@@ -23,7 +23,7 @@ Read this before adopting it, because it shapes every step below.
 
 ## Step 1. Write the inventory
 
-The only input is `app/data/sample_policy_data.json`, loaded at startup (`app/services/policy_service.py:10`, `:254-257`). Replace the sample records with one record per MCP server your agents can reach.
+The only input is `app/data/sample_policy_data.json`, loaded at startup (`app/services/policy_service.py:10`, `:258-261`). Replace the sample records with one record per MCP server your agents can reach.
 
 Server fields the scorer reads:
 
@@ -68,7 +68,7 @@ This binds to `127.0.0.1` on port 4926, or on `PORT` if set. The inventory is re
 | `criticalServers` | Servers in the `contain` lane (score 80 or higher) |
 | `watchServers` | Servers in the `review` lane (score 55 to 79) |
 | `averageRiskScore`, `averageSchemaCoverage`, `averageEvidenceCoverage` | Inventory-wide averages |
-| `leadRecommendation` | One-line instruction for the highest lane present |
+| `leadRecommendation` | One-line instruction. Destructive tools without an approval hold come first, described as internet-reachable only when a server in that zone has one. Otherwise it names the highest lane present |
 
 Against the sample file this returns `criticalServers: 1`, `watchServers: 0`, and the recommendation "Hold internet-reachable destructive tools behind approval until the containment lane clears."
 

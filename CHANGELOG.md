@@ -6,7 +6,9 @@ All notable changes to this project are documented here.
 
 - `policyGap` and `topConcern` name every destructive tool without an approval hold in every lane. Before, a server scoring 55 or more could carry several and be described as "within the stable policy lane". The fallback text now matches the lane.
 - The access history keeps 10,000 rows per actor, so anonymous requests can no longer push out operator rows.
-- `docs/USE-CASE.md` line citations corrected, and the `policy_service.py` citations in rows TB1 and E1 of `docs/THREAT-MODEL.md`.
+- `docs/USE-CASE.md` line citations corrected.
+- `docs/THREAT-MODEL.md` rewritten to match the code: token authentication, Host check, access history, range checks, disabled API docs and hashed dependencies, with current line citations.
+- `leadRecommendation` follows the inventory. It asks for approval holds only when a destructive tool lacks one, and says internet-reachable only when such a tool is on an internet-reachable server.
 - The Overview trust panel is computed from the inventory; it showed a hard-coded tool gating value and coverage figures under recency and retention labels.
 - The UI carries a sample data banner, and invented region, status, feed, protocol and file labels are gone.
 

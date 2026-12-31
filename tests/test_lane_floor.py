@@ -135,6 +135,24 @@ class LaneFloorTests(unittest.TestCase):
                 self.assertIn(tool["toolId"], item["policyGap"])
             self.assertNotIn("stable", item["policyGap"])
 
+    def test_lead_recommendation_describes_the_inventory(self) -> None:
+        def lead(count: int, held: bool, zone: str) -> str:
+            tool = {**clean_server()["tools"][0], "requiresApproval": held}
+            tools = [{**tool, "toolId": f"tool-{index}"} for index in range(count)]
+            server = clean_server(toolCount=count, tools=tools, networkZone=zone)
+            return PolicyService(servers=validate_inventory({"servers": [server]})).summary()["leadRecommendation"]
+
+        internet, internal = "internet-reachable", "internal"
+        hold = "Hold internet-reachable destructive tools behind approval"
+        self.assertEqual(lead(3, False, internet), f"{hold} until the containment lane clears.")
+        self.assertEqual(lead(1, False, internet), f"{hold} before expanding server count.")
+        self.assertEqual(lead(3, False, internal), "Hold destructive tools behind approval until the containment lane clears.")
+        self.assertEqual(lead(1, False, internal), "Hold destructive tools behind approval before expanding server count.")
+        # Every destructive tool is already held, so the advice must not ask for holds.
+        self.assertEqual(lead(6, True, internet), "Clear the containment lane before expanding server count.")
+        self.assertEqual(lead(4, True, internal), "Clear the review lane before expanding server count.")
+        self.assertIn("stable enough", lead(1, True, internal))
+
     def test_fallback_concern_matches_the_lane(self) -> None:
         held = {**clean_server()["tools"][0], "requiresApproval": True}
         for count, verdict in ((1, "stable"), (4, "review"), (6, "contain")):

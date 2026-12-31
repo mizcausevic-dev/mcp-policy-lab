@@ -226,12 +226,16 @@ class PolicyService:
         return None
 
     def _lead_recommendation(self, evaluations: list[dict]) -> str:
-        critical = [item for item in evaluations if item["verdict"] == "contain"]
-        if critical:
-            return "Hold internet-reachable destructive tools behind approval until the containment lane clears."
-        review = [item for item in evaluations if item["verdict"] == "review"]
-        if review:
-            return "Prioritize schema and evidence hardening before expanding server count."
+        lanes = {item["verdict"] for item in evaluations}
+        unheld_zones = {server["networkZone"] for server in self.servers if self._unheld_destructive_tools(server)}
+        if unheld_zones:
+            scope = "internet-reachable destructive tools" if "internet-reachable" in unheld_zones else "destructive tools"
+            until = "until the containment lane clears" if "contain" in lanes else "before expanding server count"
+            return f"Hold {scope} behind approval {until}."
+        if "contain" in lanes:
+            return "Clear the containment lane before expanding server count."
+        if "review" in lanes:
+            return "Clear the review lane before expanding server count."
         return "Current MCP posture is stable enough to add new internal tools cautiously."
 
     def _tool_matrix_for_server(self, server: dict) -> list[dict]:
